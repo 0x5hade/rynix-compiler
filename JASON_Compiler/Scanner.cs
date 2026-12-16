@@ -103,139 +103,126 @@ namespace JASON_Compiler
             return false;
         }
 
-        private bool Skip(string pattern)
-        {
-          Match match = Regex.Match(source.Substring(position), pattern);
-
-          if (match.Success && match.Index == 0)
-          {
-            position += match.Length;
-            return true;
-          }
-
-          return false;
-        }
-
         private bool TryMatchError()
         {
-          Match match = Regex.Match(source.Substring(position), errorRE);
+            Match match = Regex.Match(source.Substring(position), errorRE);
 
-          if (match.Success && match.Index == 0)
-          {
-            Errors.Add(match.Value);
-            position += match.Length;
-            return true;
-          }
+            if (match.Success && match.Index == 0)
+            {
+                Errors.Add(match.Value);
+                position += match.Length;
+                return true;
+            }
 
-          return false;
+            return false;
         }
 
 
         public void Scan()
         {
-          while (position < source.Length)
-          {
-            //skipping whitespaces
-            if (char.IsWhiteSpace(source[position]))
+            while (position < source.Length)
             {
-              position++;
-              continue;
+                //skipping whitespaces
+                if (char.IsWhiteSpace(source[position]))
+                {
+                    position++;
+                    continue;
+                }
+
+                // Single Line Comment
+                if (TryMatch(singleLineCommentRE, TokenType.SingleLineComment)) continue;
+
+                // Multi-line Comment
+                if (TryMatch(multiLineCommentRE, TokenType.MultiLineComment)) continue;
+
+                // String
+                if (TryMatch(stringRE, TokenType.String)) continue;
+                
+                // Char
+                if (TryMatch(charRE, TokenType.Char)) continue;
+
+                // Boolean
+                if (TryMatch(booleanRE, TokenType.Boolean)) continue;
+
+                // Data Types
+                if (TryMatch(intRE, TokenType.Int)) continue;
+                if (TryMatch(floatTypeRE, TokenType.FloatType)) continue;
+                if (TryMatch(stringTypeRE, TokenType.StringType)) continue;
+                if (TryMatch(boolRE, TokenType.Bool)) continue;
+                if (TryMatch(charTypeRE, TokenType.CharType)) continue;
+                if (TryMatch(arrayRE, TokenType.Array)) continue;
+                if (TryMatch(voidRE, TokenType.Void)) continue;
+
+                // Keywords
+                if (TryMatch(varRE, TokenType.Var)) continue;
+                if (TryMatch(valRE, TokenType.Val)) continue;
+                if (TryMatch(funRE, TokenType.Fun)) continue;
+                if (TryMatch(classRE, TokenType.Class)) continue;
+                if (TryMatch(ifRE, TokenType.If)) continue;
+                if (TryMatch(elseRE, TokenType.Else)) continue;
+                if (TryMatch(whileRE, TokenType.While)) continue;
+                if (TryMatch(forRE, TokenType.For)) continue;
+                if (TryMatch(inRE, TokenType.In)) continue;
+                if (TryMatch(returnRE, TokenType.Return)) continue;
+                if (TryMatch(nullRE, TokenType.Null)) continue;
+                if (TryMatch(newRE, TokenType.New)) continue;
+                if (TryMatch(printRE, TokenType.Print)) continue;
+                if (TryMatch(inputRE, TokenType.Input)) continue;
+                if (TryMatch(breakRE, TokenType.Break)) continue;
+                if (TryMatch(continueRE, TokenType.Continue)) continue;
+                if (TryMatch(initRE, TokenType.Init)) continue;
+
+
+                // Range
+                if (TryMatch(rangeRE, TokenType.Range)) continue;
+
+                // Comparison Operators
+                if (TryMatch(lessThanOrEqualRE, TokenType.LessThanOrEqualOp)) continue;
+                if (TryMatch(greaterThanOrEqualRE, TokenType.GreaterThanOrEqualOp)) continue;
+                if (TryMatch(equalRE, TokenType.EqualOp)) continue;
+                if (TryMatch(notEqualRE, TokenType.NotEqualOp)) continue;
+                if (TryMatch(lessThanRE, TokenType.LessThanOp)) continue;
+                if (TryMatch(greaterThanRE, TokenType.GreaterThanOp)) continue;
+
+                // Arithmetic Operators
+                if (TryMatch(plusRE, TokenType.PlusOp)) continue;
+                if (TryMatch(minusRE, TokenType.MinusOp)) continue;
+                if (TryMatch(multiplyRE, TokenType.MultiplyOp)) continue;
+                if (TryMatch(divideRE, TokenType.DivideOp)) continue;
+                if (TryMatch(modRE, TokenType.ModOp)) continue;
+
+                // Assign
+                if (TryMatch(assignRE, TokenType.Assign)) continue;
+
+                //Error (ex. 123abc,#abc ...)
+                if (TryMatchError()) continue;
+
+                // Float
+                if (TryMatch(floatRE, TokenType.Float)) continue;
+                
+                // Integer
+                if (TryMatch(integerRE, TokenType.Integer)) continue;
+                
+                // Identifier
+                if (TryMatch(identifierRE, TokenType.Identifier)) continue;
+
+                // Delimiters
+                if (TryMatch(leftParenthesisRE, TokenType.LParenthesis)) continue;
+                if (TryMatch(rightParenthesisRE, TokenType.RParenthesis)) continue;
+                if (TryMatch(leftBraceRE, TokenType.LBrace)) continue;
+                if (TryMatch(rightBraceRE, TokenType.RBrace)) continue;
+                if (TryMatch(leftBracketRE, TokenType.LBracket)) continue;
+                if (TryMatch(rightBracketRE, TokenType.RBracket)) continue;
+                if (TryMatch(dotRE, TokenType.Dot)) continue;
+                if (TryMatch(semicolonRE, TokenType.Semicolon)) continue;
+                if (TryMatch(commaRE, TokenType.Comma)) continue;
+                if (TryMatch(colonRE, TokenType.Colon)) continue;
+
+                // Error
+                Errors.Add(source[position].ToString());
+                position++;
+
             }
-
-            // Single Line Comment
-            if (Skip(singleLineCommentRE)) continue;
-
-            // Multi-line Comment
-            if (Skip(multiLineCommentRE)) continue;
-
-            // String
-            if (TryMatch(stringRE, TokenType.String)) continue;
-
-            // Char
-            if (TryMatch(charRE, TokenType.Char)) continue;
-
-            // Boolean
-            if (TryMatch(booleanRE, TokenType.Boolean)) continue;
-
-            // Data Types
-            if (TryMatch(intRE, TokenType.Int)) continue;
-            if (TryMatch(floatTypeRE, TokenType.FloatType)) continue;
-            if (TryMatch(stringTypeRE, TokenType.StringType)) continue;
-            if (TryMatch(boolRE, TokenType.Bool)) continue;
-            if (TryMatch(charTypeRE, TokenType.CharType)) continue;
-            if (TryMatch(arrayRE, TokenType.Array)) continue;
-            if (TryMatch(voidRE, TokenType.Void)) continue;
-
-            // Keywords
-            if (TryMatch(varRE, TokenType.Var)) continue;
-            if (TryMatch(valRE, TokenType.Val)) continue;
-            if (TryMatch(funRE, TokenType.Fun)) continue;
-            if (TryMatch(classRE, TokenType.Class)) continue;
-            if (TryMatch(ifRE, TokenType.If)) continue;
-            if (TryMatch(elseRE, TokenType.Else)) continue;
-            if (TryMatch(whileRE, TokenType.While)) continue;
-            if (TryMatch(forRE, TokenType.For)) continue;
-            if (TryMatch(inRE, TokenType.In)) continue;
-            if (TryMatch(returnRE, TokenType.Return)) continue;
-            if (TryMatch(nullRE, TokenType.Null)) continue;
-            if (TryMatch(newRE, TokenType.New)) continue;
-            if (TryMatch(printRE, TokenType.Print)) continue;
-            if (TryMatch(inputRE, TokenType.Input)) continue;
-            if (TryMatch(breakRE, TokenType.Break)) continue;
-            if (TryMatch(continueRE, TokenType.Continue)) continue;
-            if (TryMatch(initRE, TokenType.Init)) continue;
-
-
-            // Range
-            if (TryMatch(rangeRE, TokenType.Range)) continue;
-
-            // Comparison Operators
-            if (TryMatch(lessThanOrEqualRE, TokenType.LessThanOrEqualOp)) continue;
-            if (TryMatch(greaterThanOrEqualRE, TokenType.GreaterThanOrEqualOp)) continue;
-            if (TryMatch(equalRE, TokenType.EqualOp)) continue;
-            if (TryMatch(notEqualRE, TokenType.NotEqualOp)) continue;
-            if (TryMatch(lessThanRE, TokenType.LessThanOp)) continue;
-            if (TryMatch(greaterThanRE, TokenType.GreaterThanOp)) continue;
-
-            // Arithmetic Operators
-            if (TryMatch(plusRE, TokenType.PlusOp)) continue;
-            if (TryMatch(minusRE, TokenType.MinusOp)) continue;
-            if (TryMatch(multiplyRE, TokenType.MultiplyOp)) continue;
-            if (TryMatch(divideRE, TokenType.DivideOp)) continue;
-            if (TryMatch(modRE, TokenType.ModOp)) continue;
-
-            // Assign
-            if (TryMatch(assignRE, TokenType.Assign)) continue;
-
-            //Error (ex. 123abc,#abc ...)
-            if (TryMatchError()) continue;
-
-            // Float
-            if (TryMatch(floatRE, TokenType.Float)) continue;
-
-            // Integer
-            if (TryMatch(integerRE, TokenType.Integer)) continue;
-
-            // Identifier
-            if (TryMatch(identifierRE, TokenType.Identifier)) continue;
-
-            // Delimiters
-            if (TryMatch(leftParenthesisRE, TokenType.LParenthesis)) continue;
-            if (TryMatch(rightParenthesisRE, TokenType.RParenthesis)) continue;
-            if (TryMatch(leftBraceRE, TokenType.LBrace)) continue;
-            if (TryMatch(rightBraceRE, TokenType.RBrace)) continue;
-            if (TryMatch(leftBracketRE, TokenType.LBracket)) continue;
-            if (TryMatch(rightBracketRE, TokenType.RBracket)) continue;
-            if (TryMatch(dotRE, TokenType.Dot)) continue;
-            if (TryMatch(semicolonRE, TokenType.Semicolon)) continue;
-            if (TryMatch(commaRE, TokenType.Comma)) continue;
-            if (TryMatch(colonRE, TokenType.Colon)) continue;
-
-            // Error
-            Errors.Add(source[position].ToString());
-            position++;
-
-          }
         }
 
     }
