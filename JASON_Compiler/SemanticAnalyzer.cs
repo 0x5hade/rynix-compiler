@@ -269,9 +269,39 @@ namespace JASON_Compiler
 
     }
 
-    void HandleDec(Node node) {
-
-    }
+    // Function Dec, Var Dec, Class Dec, Val Dec, Con Dec
+    // void HandleDec(Node node) {
+    //   if (node == null) {
+    //     return;
+    //   } 
+    //
+    //   List<Node> children = node.Children;
+    //
+    //   // var x: Int = 5;
+    //   if (node.Name == "VarDec") {
+    //     string id = children[1].Lexeme;
+    //     bool exists = symbolTable.Exists(id, CurrentScope.Peek());
+    //
+    //     if (exists) {
+    //       Error.Error_List.Add("Error: Identifier already exists!");
+    //       return;
+    //     } 
+    //
+    //     Node var2 = children[2];
+    //
+    //     if (var2.Name == "Colon") {
+    //
+    //     }
+    //
+    //   } else if (node.Name == "ValDec") {
+    //
+    //   } else if (node.Name == "FunDec") {
+    //
+    //   }
+    //
+    //
+    //
+    // }
 
     void HandleOther(Node node) {
 
