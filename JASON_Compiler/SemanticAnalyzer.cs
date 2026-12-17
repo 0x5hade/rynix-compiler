@@ -73,13 +73,17 @@ namespace JASON_Compiler
     };
 
     List<string> nodeDec = new List<string> {
-      "FunDec", "ClassDec", "IfStm", "ForStm", "WhileStm", "ElseStm"
+      "FunDec", "ClassDec" 
     };
+
+    List<string> nodeStm = new List<string> {
+      "IfStm", "ForStm", "WhileStm", "ElseStm"
+    }
 
     List<string> nodeType = new List<string> {
       "Type", "TypeWithoutArr", "RetType"
     };
-    
+
     List<string> nodeExpr = new List<string> {
       "Expression", "RelTail", "RelOp", "ArithExp", "ArithExp2", "LowOp", "Term", "Term2", "HighOp", "Factor", 
       "ArgList", "ArgList2", "VarValue", "Distin"
@@ -265,8 +269,42 @@ namespace JASON_Compiler
       return null;
     }
 
+    // while condition {block}
+    // if condition {block}
+    int cnt = 0;
     void HandleStm(Node node) {
+      if (node == null) {
+        return null;
+      }
 
+      List<Node> children = node.Children;
+
+      if (node.Name == "IfStm") {
+        string condition = HandleExpr(children[1]);
+
+        if (condition != "Bool" && condition != null) {
+          Errors.Error_List.Add("Error: if condition must be a boolean.")
+        }
+
+        CurrentScope.Push("If_" + (++cnt));
+        Analyze(children[2]);
+        CurrentScope.Pop();
+
+      } else if (node.Name == "ElseStm") {
+        CurrentScope.Push("Else_" + (++cnt));
+        Analyze(children[1]);
+        CurrentScope.Pop();
+      } else if (node.Name == "WhileStm") {
+        string condition = HandleExpr(children[1]);
+
+        if (condition != "Bool" && condition != null) {
+          Errors.Error_List.Add("Error: while condition must be a boolean.")
+        }
+
+        CurrentScope.Push("While_" + (++cnt));
+        Analyze(children[2]);
+        CurrentScope.Pop();
+      }
     }
 
     // Function Dec, Var Dec, Class Dec, Val Dec, Con Dec
@@ -333,6 +371,9 @@ namespace JASON_Compiler
         // Handle Dec
 
         // Handle Statemnet
+        else if (nodeStm.Contains(node.Name)) {
+           HandleStm(node);
+        }
 
         // Handle Type
 
