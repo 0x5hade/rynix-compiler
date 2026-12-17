@@ -77,7 +77,7 @@ namespace JASON_Compiler
     };
 
     List<string> nodeStm = new List<string> {
-      "IfStm", "ForStm", "WhileStm", "ElseStm"
+      "IfStm", "ForStm", "WhileStm", "ElseStm", "IdStm", "RetStm"
     }
 
     List<string> nodeType = new List<string> {
@@ -304,6 +304,8 @@ namespace JASON_Compiler
         CurrentScope.Push("While_" + (++cnt));
         Analyze(children[2]);
         CurrentScope.Pop();
+      } else if (node.Name == "IdStm") {
+        // To be implemented next. #3 in the list lol.
       }
     }
 
