@@ -67,13 +67,214 @@ namespace JASON_Compiler
       symbolTable = new SymbolTable();
       Analyze(root);
     }
-    // Add any required functions for tree traverse
-    void Expr_Resolve(Node node) {
+
+    List<string> nodeWithChildren = new List<string> {
+      "Program", "Context", "Stms", "Stm", "ClassList", "Member", "ParList", "ParList2", "Block"
+    };
+
+    List<string> nodeDec = new List<string> {
+      "FunDec", "ClassDec", "IfStm", "ForStm", "WhileStm", "ElseStm"
+    };
+
+    List<string> nodeType = new List<string> {
+      "Type", "TypeWithoutArr", "RetType"
+    };
+    
+    List<string> nodeExpr = new List<string> {
+      "Expression", "RelTail", "RelOp", "ArithExp", "ArithExp2", "LowOp", "Term", "Term2", "HighOp", "Factor", 
+      "ArgList", "ArgList2", "VarValue", "Distin"
+    }; 
+
+    List<string> nodeOther = new List<string> {
+
+    };
+
+    // Valid Datatypes in Rynix
+    List<string> validDataTypes = new List<string> {
+      "Int", "FloatType", "StringType", "Bool", "CharType"
+    };
+
+    string GetType(Node node) {
       if (node == null) {
-        return;
+        return null;
       }
 
-      if (node.Name == )
+      List<Node> children = node.Children;
+
+      // Type
+      if (node.Name == "Type") {
+        Node type = children[0];
+        // if type is array
+        if (type.Name == "Array") {
+          type = children[2];
+          return "Array<" + GetType(type) + ">";
+        } else {
+          // if type without array
+          return GetType(type);
+        }
+      }
+      // Type without Array 
+      else if (node.Name == "TypeWithoutArr") {
+        Node type = children[0];
+
+        if (validDataTypes.Contains(type.Name)) {
+          return type.Lexeme; 
+        } else {
+          Symbol retClass = symbolTable.Lookup(type.Lexeme, CurrentScope);
+          if (retClass == null || retClass.Kind != "class") {
+            Errors.Error_List.Add("Error: undefined type '" + type.Lexeme + "'");
+            return null;
+          }
+          return type.Lexeme;
+        }
+
+      }
+      // return type
+      else if (node.Name == "RetType") {
+        Node type = children[0];
+
+        if (type.Name == "Void") {
+          return type.Name;
+        } else {
+          string t = GetType(type);
+          return t;
+        }
+      }
+
+      // if not valid type
+      return null;
+    }
+
+    string ArithExpTypeCheck(string a, string b) {
+      if (a == "Int" && b == "Int") {
+        return "Int";
+      }
+      else if ((a == "Int" || a == "Float") && (b == "Float" || b == "Int")) {
+        return "Float";
+      }
+
+      Errors.Error_List.Add("Error: Types '" + a + "' and '" + b + "' do not match.");
+      return null;
+    }
+
+    string RelExpTypeCheck(string a, string op, string b) {
+      bool aIsNum = false;
+      bool bIsNum = false;
+
+      if ((a == "Int" || a == "Float")) {
+        aIsNum = true;
+      }
+
+      if ((b == "Int" || b == "Float")) {
+        bIsNum = true;
+      }
+
+      if (op == "EqualOp" || op == "NotEqualOp") {
+        if (a == b || (aIsNum == true && bIsNum == true) || a == "Null" || b == "Null") {
+          return "Bool";
+        }
+      } else {
+        if ((aIsNum == true && bIsNum == true)) {
+          return "Bool";
+        }
+      }
+
+      Errors.Error_List.Add("Error: Types '" + a + "' and '" + b + "' do not match.");
+      return null;
+
+    }
+
+    string HandleFactor(Node node) {
+      List<Node> children = node.Children;
+      Node n = children[0];
+
+      if (n.Name == "LParenthesis") {
+        return HandleExpr(children[1]);
+      }
+      else if (n.Name == "Integer") {
+        return "Int";
+      }
+      else if (n.Name == "Float") {
+        return "Float";
+      }
+      else if (n.Name == "String") {
+        return "String";
+      }
+      else if (n.Name == "Boolean") {
+        return "Bool";
+      }
+      else if (n.Name == "Char") {
+        return "Char";
+      }
+      else if (n.Name == "Null") {
+        return "Null";
+      }
+
+      return null;
+    }
+
+    string HandleExpr(Node node) {
+      if (node == null) {
+        return null;
+      }
+      List<Node> children = node.Children;
+      // Expression
+      // if factor ()
+      if (node.Name == "Factor") {
+        return HandleFactor(node);
+      }
+
+      // if term or arithexp (*, %, /, +, -)
+      else if (node.Name == "Term" || node.Name == "ArithExp") {
+        string a = HandleExpr(children[0]);
+        if (children[1] == null) {
+          return a;
+        }
+        string b = HandleExpr(children[1]);
+
+        string ret = ArithExpTypeCheck(a, b);
+        return ret;
+      }
+      else if (node.Name == "Term2" || node.Name == "ArithExp2") {
+        string a = HandleExpr(children[1]);
+        if (children[2] == null) {
+          return a;
+        }
+        string b = HandleExpr(children[2]);
+
+        string ret = ArithExpTypeCheck(a, b);
+        return ret;
+      }
+      // finally, if it's a relation lol (>, <...etc)
+      else if (node.Name == "Expression") {
+        string a = HandleExpr(children[0]);
+        if (children[1] == null) {
+          return a;
+        }
+
+        Node relTail = children[1];
+        string op = relTail.Children[0].Children[0].Name;
+        string b = HandleExpr(relTail.Children[1]);
+
+        string ret = RelExpTypeCheck(a, op, b);
+
+        return ret;
+      }
+
+
+      return null;
+    }
+
+    void HandleStm(Node node) {
+
+    }
+
+    void HandleDec(Node node) {
+
+    }
+
+    void HandleOther(Node node) {
+
     }
 
     void Analyze(Node node)
@@ -83,8 +284,30 @@ namespace JASON_Compiler
         return;
       }
 
-      
+      // Node has children
+      if (nodeWithChildren.Contains(node.Name)){
+        List<Node> children = node.Children;
 
+        foreach (Node child in children) { 
+          Analyze(child);
+        }
+      } else {
+        // Handle Expression (post-order traversal) 
+        if (nodeExpr.Contains(node.Name)) {
+          string ret = HandleExpr(node);
+
+          if (ret == null) {
+            return;
+          }
+        }
+        // Handle Dec
+
+        // Handle Statemnet
+
+        // Handle Type
+
+        // Handle Other
+      }
     }
   }
 
