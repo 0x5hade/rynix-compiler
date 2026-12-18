@@ -12,8 +12,8 @@ namespace JASON_Compiler
     public string Name;
     public string Type; 
     public string Kind;
-    public string Scope; // 
-    public List<Symbol> FunParams = new List<Symbol>();
+    public string Scope;
+    // public List<Symbol> FunParams = new List<Symbol>();
 
     public Symbol(string name, string type, string kind, string scope) // You can change this part for Rynix
     {
@@ -77,7 +77,7 @@ namespace JASON_Compiler
     };
 
     List<string> nodeStm = new List<string> {
-      "IfStm", "ForStm", "WhileStm", "ElseStm", "IdStm", "RetStm"
+      "IfStm", "ForStm", "WhileStm", "ElseStm", "IdStm", "RetStm", "PrintStm"
     }
 
     List<string> nodeType = new List<string> {
@@ -125,7 +125,7 @@ namespace JASON_Compiler
           return type.Lexeme; 
         } else {
           Symbol retClass = symbolTable.Lookup(type.Lexeme, CurrentScope);
-          if (retClass == null || retClass.Kind != "class") {
+          if (retClass == null || retClass.Kind != "ClassDec") {
             Errors.Error_List.Add("Error: undefined type '" + type.Lexeme + "'");
             return null;
           }
@@ -188,6 +188,25 @@ namespace JASON_Compiler
 
     }
 
+    void GetArgTypes(Node node, List<string> types) {
+      if (node == null) {
+        return;
+      }
+
+      List<Node> children = node.Children;
+
+      if (node.Name == "ArgList") {
+        types.Add(HandleExpr(node.Children[0]));
+        GetArgTypes(node.Children[1], types);
+      }
+      else if (node.Name == "ArgList2") {
+        types.Add(HandleExpr(node.Children[1]));
+        GetArgTypes(node.Children[2], types);
+      }
+
+      return;
+    }
+
     string HandleFactor(Node node) {
       List<Node> children = node.Children;
       Node n = children[0];
@@ -212,6 +231,57 @@ namespace JASON_Compiler
       }
       else if (n.Name == "Null") {
         return "Null";
+      }
+      else if (n.Name == "InputStm") {
+        return "String";
+      } 
+      else if (n.Name == "ListOfItems") {
+        List<string> types = new List<string>();
+        GetArgTypes(n.Children[1], types);
+
+        if (types.Count == 0) {
+          Errors.Error_List.Add("Error: Must specify an array type!");
+          return null;
+        }
+
+        string first = types.FirstOrDefault(t => t != null);
+        bool match = true;
+        foreach (string type in types) {
+          if (type != null && first != type) {
+            Errors.Error_List.Add("Error: Types '" + first + "' and '" + type + "' do not match.");
+            match = false;
+            break;
+          }
+        }
+
+        if (!match) {
+          return null;
+        }
+
+        if (first == null) {
+          return null;
+        }
+
+        return "Array<" + first + ">";
+      }
+      else if (n.Name == "CreateObject") {
+        string className = n.Children[1].Lexeme;
+
+        List<string> types = new List<string>();
+        GetArgTypes(n.Children[3], types);
+
+        Symbol c = symbolTable.Lookup(className, CurrentScope);
+        if (c== null || c.Kind != "ClassDec") {
+              Errors.Error_List.Add("Error: class is undefined, '" + className);
+              return null;
+        }
+
+        bool exists = symbolTable.Exists(init, CurrentScope.Peek());
+
+        if (exists) {
+
+        }
+        
       }
 
       return null;
@@ -274,7 +344,7 @@ namespace JASON_Compiler
     int cnt = 0;
     void HandleStm(Node node) {
       if (node == null) {
-        return null;
+        return;
       }
 
       List<Node> children = node.Children;
@@ -283,12 +353,16 @@ namespace JASON_Compiler
         string condition = HandleExpr(children[1]);
 
         if (condition != "Bool" && condition != null) {
-          Errors.Error_List.Add("Error: if condition must be a boolean.")
+          Errors.Error_List.Add("Error: if condition must be a boolean.");
         }
 
         CurrentScope.Push("If_" + (++cnt));
         Analyze(children[2]);
         CurrentScope.Pop();
+
+        if (children[3] != null) {
+          HandleStm(children[3]);
+        }
 
       } else if (node.Name == "ElseStm") {
         CurrentScope.Push("Else_" + (++cnt));
@@ -298,7 +372,7 @@ namespace JASON_Compiler
         string condition = HandleExpr(children[1]);
 
         if (condition != "Bool" && condition != null) {
-          Errors.Error_List.Add("Error: while condition must be a boolean.")
+          Errors.Error_List.Add("Error: while condition must be a boolean.");
         }
 
         CurrentScope.Push("While_" + (++cnt));
@@ -306,6 +380,12 @@ namespace JASON_Compiler
         CurrentScope.Pop();
       } else if (node.Name == "IdStm") {
         // To be implemented next. #3 in the list lol.
+      } else if (node.Name == "PrintStm") {
+        string x = HandleExpr(children[2]);
+
+        if (x == "Void") {
+          Errors.Error_List.Add("Error: Can't print a void function!")
+        }
       }
     }
 
@@ -343,6 +423,10 @@ namespace JASON_Compiler
     //
     // }
 
+    void HandleInputOutput(Node node) {
+
+    }
+
     void HandleOther(Node node) {
 
     }
@@ -376,6 +460,8 @@ namespace JASON_Compiler
         else if (nodeStm.Contains(node.Name)) {
            HandleStm(node);
         }
+
+        // Handle Assignment 
 
         // Handle Type
 
