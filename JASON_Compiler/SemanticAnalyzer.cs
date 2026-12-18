@@ -37,7 +37,7 @@ namespace JASON_Compiler
   {
     public List<Symbol> Symbols = new List<Symbol>();
 
-    public bool Exists(string name, string CurrentScope)
+    public bool LookupCurrent(string name, string CurrentScope)
     {   // check whether the table has the given name (variable or procedure)
       return Symbols.Any(s => s.Name == name && s.Scope == CurrentScope);
     }
@@ -53,6 +53,7 @@ namespace JASON_Compiler
       {
         return Symbols.FirstOrDefault(s => s.Name == name && s.Scope == scope);
       }
+      return null;
     }
   }
 
@@ -73,12 +74,12 @@ namespace JASON_Compiler
     };
 
     List<string> nodeDec = new List<string> {
-      "FunDec", "ClassDec" 
+      "FunDec", "ClassDec", "VarDec", "ValDec"
     };
 
     List<string> nodeStm = new List<string> {
       "IfStm", "ForStm", "WhileStm", "ElseStm", "IdStm", "RetStm"
-    }
+    };
 
     List<string> nodeType = new List<string> {
       "Type", "TypeWithoutArr", "RetType"
@@ -125,7 +126,7 @@ namespace JASON_Compiler
           return type.Lexeme; 
         } else {
           Symbol retClass = symbolTable.Lookup(type.Lexeme, CurrentScope);
-          if (retClass == null || retClass.Kind != "class") {
+          if (retClass == null || retClass.Kind != "ClassDec") {
             Errors.Error_List.Add("Error: undefined type '" + type.Lexeme + "'");
             return null;
           }
@@ -274,7 +275,7 @@ namespace JASON_Compiler
     int cnt = 0;
     void HandleStm(Node node) {
       if (node == null) {
-        return null;
+        return;
       }
 
       List<Node> children = node.Children;
@@ -283,7 +284,7 @@ namespace JASON_Compiler
         string condition = HandleExpr(children[1]);
 
         if (condition != "Bool" && condition != null) {
-          Errors.Error_List.Add("Error: if condition must be a boolean.")
+          Errors.Error_List.Add("Error: if condition must be a boolean.");
         }
 
         CurrentScope.Push("If_" + (++cnt));
@@ -298,7 +299,7 @@ namespace JASON_Compiler
         string condition = HandleExpr(children[1]);
 
         if (condition != "Bool" && condition != null) {
-          Errors.Error_List.Add("Error: while condition must be a boolean.")
+          Errors.Error_List.Add("Error: while condition must be a boolean.");
         }
 
         CurrentScope.Push("While_" + (++cnt));
@@ -308,6 +309,97 @@ namespace JASON_Compiler
         // To be implemented next. #3 in the list lol.
       }
     }
+    //task 1
+    //duplicate variables, classes, objects and functions
+    //+ duplicate constants
+    void HandleDuplicate (Node node)
+    {
+      if (node == null) 
+         return;
+
+      List<Node> children = node.Children;
+      bool exists;
+
+      // check if the node is a variable OR object
+      if (node.Name == "VarDec") 
+      {    
+        exists = symbolTable.LookupCurrent(children[1].Lexeme, CurrentScope.Peek());
+
+        if (exists) 
+        {
+          Errors.Error_List.Add("Error: Identifier '" + children[1].Lexeme + "' already exists!");
+          return;
+        }
+
+        else if (!exists) 
+        {
+          Node tail = children[2];
+          string type;
+          if (tail.Children[0] != null && tail.Children[0].Name == "Colon") 
+            type = GetType(tail.Children[1]);
+          else
+            type = HandleExpr(tail.Children[1]);    
+          //not too sure about node.Name for the kind of symbol, but I think it should be fine
+          symbolTable.Add(new Symbol(children[1].Lexeme, type, node.Name, CurrentScope.Peek()));
+          return;
+        }
+      }
+      //check if the node is a constant
+      else if (node.Name == "ValDec")
+      {
+        exists = symbolTable.LookupCurrent(children[1].Lexeme, CurrentScope.Peek());
+
+        if (exists) 
+        {
+          Errors.Error_List.Add("Error: Identifier '" + children[1].Lexeme + "' already exists!");
+          return;
+        }
+
+        else if (!exists) 
+        {
+          symbolTable.Add(new Symbol(children[1].Lexeme, GetType(children[3]), node.Name, CurrentScope.Peek()));
+          return;
+        }
+      }
+      //check if the node is a function
+      else if (node.Name == "FunDec")
+      {
+        exists = symbolTable.LookupCurrent(children[1].Lexeme, CurrentScope.Peek());
+
+        if (exists) 
+        {
+          Errors.Error_List.Add("Error: Identifier '" + children[1].Lexeme + "' already exists!");
+          return;
+        }
+
+        else if (!exists) 
+        {
+          //what is the type of function? I think it should be the return type
+          symbolTable.Add(new Symbol(children[1].Lexeme, GetType(children[6]), node.Name, CurrentScope.Peek()));
+          return;
+        }
+      }
+      //check if the node is a class
+      else if (node.Name == "ClassDec")
+      {
+        exists = symbolTable.LookupCurrent(children[1].Lexeme, CurrentScope.Peek());
+
+        if (exists) 
+        {
+          Errors.Error_List.Add("Error: Identifier '" + children[1].Lexeme + "' already exists!");
+          return;
+        }
+
+        else if (!exists) 
+        {
+          symbolTable.Add(new Symbol(children[1].Lexeme, children[1].Lexeme, node.Name, CurrentScope.Peek()));
+          return;
+        }
+      }
+    }
+    //task 2
+    // check if the node is a variable, Constant, Function, Class or Object and is not declared before
+
 
     // Function Dec, Var Dec, Class Dec, Val Dec, Con Dec
     // void HandleDec(Node node) {
@@ -371,6 +463,8 @@ namespace JASON_Compiler
           }
         }
         // Handle Dec
+        else if (nodeDec.Contains(node.Name))
+          HandleDuplicate(node); 
 
         // Handle Statemnet
         else if (nodeStm.Contains(node.Name)) {
