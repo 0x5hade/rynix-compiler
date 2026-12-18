@@ -286,7 +286,7 @@ namespace JASON_Compiler
           return null;
         }
 
-        bool exists = symbolTable.LookupCurrent("init", CurrentScope.Peek());
+        bool exists = symbolTable.LookupScope("init", className);
 
         if (exists) {
 
@@ -405,14 +405,50 @@ namespace JASON_Compiler
           Errors.Error_List.Add("Error: Can't print a " + x + " function!");
         }
       } else if (node.Name == "InputStm") {
-        
+        // Not sure what to do here.
+      } else if (node.Name == "ForStm") {
+        // for item in items {block}
+        string type = null;
+
+        if (children[4] == null) {
+          string arr = HandleExpr(children[3]);
+          if (arr.StartsWith("Arr")) {
+            type = arr.Remove(0, 6);
+            type = type.Remove(arr.Length - 1);
+          } else {
+            Errors.Error_List.Add("Error: Can't use a non-array type in for loop.");
+          }
+        }
+        // for i in expr [distin -> (.. expr)] {block}
+        else {
+          string start = children[3];
+          string end = children[4].Children[3];
+
+          if (start == "Int" && end == "Int") {            
+            type = "Int";
+          } else {
+            Errors.Error_list.Add("Error: Range variables must be Int.")
+          }
+        }
+
+        string iVar = children[1].Lexeme;
+        string scope = "FOr_" + (++cnt);
+
+        if (type != null) {
+          Symbol s = new Symbol(iVar, type, "VarDec", scope)
+          symbolTable.Add(s);
+        }
+
+        CurrentScope.Push(scope);
+        Analyze(children[5]);
+        CurrentScope.Pop();
       }
     }
 
     //task 1
     //duplicate variables, classes, objects and functions
     //+ duplicate constants
-    
+
     // To-Do: Handle Function block (not done) & Class block (done)
     void HandleDuplicate (Node node)
     {
@@ -495,7 +531,7 @@ namespace JASON_Compiler
         else if (!exists) 
         {
           symbolTable.Add(new Symbol(children[1].Lexeme, children[1].Lexeme, node.Name, CurrentScope.Peek()));
-          
+
           // To handle what's inside of a class block
           CurrentScope.Push(children[1].Lexeme);
           Analyze(children[3]);
@@ -505,7 +541,7 @@ namespace JASON_Compiler
       }
       // To-Do: Handle ConDec too
     }
-    
+
     void HandleOther(Node node) {
 
     }
