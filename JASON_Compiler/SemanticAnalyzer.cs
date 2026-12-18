@@ -13,7 +13,7 @@ namespace JASON_Compiler
     public string Type; 
     public string Kind;
     public string Scope;
-    // public List<Symbol> FunParams = new List<Symbol>();
+    public List<Symbol> FunParams = new List<Symbol>();
 
     public Symbol(string name, string type, string kind, string scope) // You can change this part for Rynix
     {
@@ -79,7 +79,7 @@ namespace JASON_Compiler
 
     List<string> nodeStm = new List<string> {
       "IfStm", "ForStm", "WhileStm", "ElseStm", "IdStm", "RetStm", "PrintStm"
-    }
+    };
 
     List<string> nodeType = new List<string> {
       "Type", "TypeWithoutArr", "RetType"
@@ -273,16 +273,16 @@ namespace JASON_Compiler
 
         Symbol c = symbolTable.Lookup(className, CurrentScope);
         if (c== null || c.Kind != "ClassDec") {
-              Errors.Error_List.Add("Error: class is undefined, '" + className);
-              return null;
+          Errors.Error_List.Add("Error: class is undefined, '" + className);
+          return null;
         }
 
-        bool exists = symbolTable.Exists(init, CurrentScope.Peek());
+        bool exists = symbolTable.LookupCurrent("init", CurrentScope.Peek());
 
         if (exists) {
 
         }
-        
+
       }
 
       return null;
@@ -386,16 +386,18 @@ namespace JASON_Compiler
         string x = HandleExpr(children[2]);
 
         if (x == "Void") {
-          Errors.Error_List.Add("Error: Can't print a void function!")
+          Errors.Error_List.Add("Error: Can't print a void function!");
         }
+      }
     }
+
     //task 1
     //duplicate variables, classes, objects and functions
     //+ duplicate constants
     void HandleDuplicate (Node node)
     {
       if (node == null) 
-         return;
+        return;
 
       List<Node> children = node.Children;
       bool exists;
@@ -492,7 +494,7 @@ namespace JASON_Compiler
     //   // var x: Int = 5;
     //   if (node.Name == "VarDec") {
     //     string id = children[1].Lexeme;
-    //     bool exists = symbolTable.Exists(id, CurrentScope.Peek());
+    //     bool exists = symbolTable.LookupCurrent(id, CurrentScope.Peek());
     //
     //     if (exists) {
     //       Error.Error_List.Add("Error: Identifier already exists!");
@@ -552,7 +554,7 @@ namespace JASON_Compiler
 
         // Handle Statemnet
         else if (nodeStm.Contains(node.Name)) {
-           HandleStm(node);
+          HandleStm(node);
         }
 
         // Handle Assignment 
