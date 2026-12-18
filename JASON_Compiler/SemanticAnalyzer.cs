@@ -49,11 +49,19 @@ namespace JASON_Compiler
 
     public Symbol Lookup(string name, Stack<string> scopeStack)
     {   // return the first element with this value or default element
+      Symbol found = null;
       foreach (string scope in scopeStack) 
       {
-        return Symbols.FirstOrDefault(s => s.Name == name && s.Scope == scope);
+        found = Symbols.FirstOrDefault(s => s.Name == name && s.Scope == scope);
+        if (found == null) {
+          return null;
+        }
       }
-      return null;
+      return found;
+    }
+
+    public Symbol LookupScope(string name, string scope) {
+        return Symbols.FirstOrDefault(s => s.Name == name && s.Scope == scope);
     }
   }
 
@@ -64,6 +72,7 @@ namespace JASON_Compiler
     public void StartSemanticAnalysis(Node root) 
     {
       // write you code here.
+      CurrentScope.Clear();
       CurrentScope.Push("Global"); 
       symbolTable = new SymbolTable();
       Analyze(root);
@@ -78,7 +87,7 @@ namespace JASON_Compiler
     };
 
     List<string> nodeStm = new List<string> {
-      "IfStm", "ForStm", "WhileStm", "ElseStm", "IdStm", "RetStm", "PrintStm"
+      "IfStm", "ForStm", "WhileStm", "ElseStm", "IdStm", "RetStm", "PrintStm", "InputStm"
     };
 
     List<string> nodeType = new List<string> {
@@ -342,6 +351,7 @@ namespace JASON_Compiler
 
     // while condition {block}
     // if condition {block}
+    //
     int cnt = 0;
     void HandleStm(Node node) {
       if (node == null) {
@@ -350,6 +360,7 @@ namespace JASON_Compiler
 
       List<Node> children = node.Children;
 
+      // If conditions
       if (node.Name == "IfStm") {
         string condition = HandleExpr(children[1]);
 
@@ -365,10 +376,13 @@ namespace JASON_Compiler
           HandleStm(children[3]);
         }
 
+      // Else conditions
       } else if (node.Name == "ElseStm") {
         CurrentScope.Push("Else_" + (++cnt));
         Analyze(children[1]);
         CurrentScope.Pop();
+
+      // While conditions
       } else if (node.Name == "WhileStm") {
         string condition = HandleExpr(children[1]);
 
@@ -379,21 +393,27 @@ namespace JASON_Compiler
         CurrentScope.Push("While_" + (++cnt));
         Analyze(children[2]);
         CurrentScope.Pop();
+      // Handle Identifiers? 
       } else if (node.Name == "IdStm") {
         // To be implemented next. #3 in the list lol.
       }
+      // Handle Printing
       else if (node.Name == "PrintStm") {
         string x = HandleExpr(children[2]);
 
-        if (x == "Void") {
-          Errors.Error_List.Add("Error: Can't print a void function!");
+        if (x == "Void" || x == "Null") {
+          Errors.Error_List.Add("Error: Can't print a " + x + " function!");
         }
+      } else if (node.Name == "InputStm") {
+        
       }
     }
 
     //task 1
     //duplicate variables, classes, objects and functions
     //+ duplicate constants
+    
+    // To-Do: Handle Function block (not done) & Class block (done)
     void HandleDuplicate (Node node)
     {
       if (node == null) 
@@ -475,52 +495,17 @@ namespace JASON_Compiler
         else if (!exists) 
         {
           symbolTable.Add(new Symbol(children[1].Lexeme, children[1].Lexeme, node.Name, CurrentScope.Peek()));
+          
+          // To handle what's inside of a class block
+          CurrentScope.Push(children[1].Lexeme);
+          Analyze(children[3]);
+          CurrentScope.Pop();
           return;
         }
       }
+      // To-Do: Handle ConDec too
     }
-    //task 2
-    // check if the node is a variable, Constant, Function, Class or Object and is not declared before
-
-
-    // Function Dec, Var Dec, Class Dec, Val Dec, Con Dec
-    // void HandleDec(Node node) {
-    //   if (node == null) {
-    //     return;
-    //   } 
-    //
-    //   List<Node> children = node.Children;
-    //
-    //   // var x: Int = 5;
-    //   if (node.Name == "VarDec") {
-    //     string id = children[1].Lexeme;
-    //     bool exists = symbolTable.LookupCurrent(id, CurrentScope.Peek());
-    //
-    //     if (exists) {
-    //       Error.Error_List.Add("Error: Identifier already exists!");
-    //       return;
-    //     } 
-    //
-    //     Node var2 = children[2];
-    //
-    //     if (var2.Name == "Colon") {
-    //
-    //     }
-    //
-    //   } else if (node.Name == "ValDec") {
-    //
-    //   } else if (node.Name == "FunDec") {
-    //
-    //   }
-    //
-    //
-    //
-    // }
-
-    void HandleInputOutput(Node node) {
-
-    }
-
+    
     void HandleOther(Node node) {
 
     }
