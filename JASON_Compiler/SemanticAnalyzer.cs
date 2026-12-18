@@ -51,7 +51,9 @@ namespace JASON_Compiler
     {   // return the first element with this value or default element
       foreach (string scope in scopeStack) 
       {
-        return Symbols.FirstOrDefault(s => s.Name == name && s.Scope == scope);
+        Symbol s = Symbols.FirstOrDefault(x => x.Name == name && x.Scope == scope);
+        if (s != null)
+          return s;
       }
       return null;
     }
@@ -74,7 +76,7 @@ namespace JASON_Compiler
     };
 
     List<string> nodeDec = new List<string> {
-      "FunDec", "ClassDec", "VarDec", "ValDec"
+      "FunDec", "ClassDec", "VarDec", "ValDec", "ConDec"
     };
 
     List<string> nodeStm = new List<string> {
@@ -233,6 +235,17 @@ namespace JASON_Compiler
       else if (n.Name == "Null") {
         return "Null";
       }
+      else if (n.Name == "Identifier")
+      {
+        Symbol s = CheckDeclared(n);
+        if (s == null) return null;
+
+        Node tail = children[1];
+        if (tail != null && tail.Children[0].Name == "LParenthesis" && s.Kind != "FunDec")
+          Errors.Error_List.Add("Error: " + n.Lexeme + " is not a function!");
+
+        return s.Type;
+      }
       else if (n.Name == "InputStm") {
         return "String";
       } 
@@ -379,8 +392,15 @@ namespace JASON_Compiler
         CurrentScope.Push("While_" + (++cnt));
         Analyze(children[2]);
         CurrentScope.Pop();
-      } else if (node.Name == "IdStm") {
+      } else if (node.Name == "IdStm") 
+      {
         // To be implemented next. #3 in the list lol.
+        Symbol s = CheckDeclared(children[0]);
+        if (s == null) return;
+
+        Node tail = children[1];
+        if (tail != null && tail.Children[0].Name == "LParenthesis" && s.Kind != "FunDec")
+          Errors.Error_List.Add("Error: " + children[0].Lexeme + " is not a function!");
       }
       else if (node.Name == "PrintStm") {
         string x = HandleExpr(children[2]);
@@ -481,42 +501,57 @@ namespace JASON_Compiler
     }
     //task 2
     // check if the node is a variable, Constant, Function, Class or Object and is not declared before
+    //---------------helper functions----------------
+    Symbol CheckDeclared (Node node)
+    {
+      if (node == null) return null;
+
+      Symbol s = symbolTable.Lookup(node.Lexeme, CurrentScope);
+      if (s == null)
+      {
+        Errors.Error_List.Add("Error: Identifier '" + node.Lexeme + "' is not declared!");
+        return null;
+      }
+      else
+        return s;
+    }
+    void HandleFnBody(Node node)
+    {
+      List<Node> children = node.Children;
+      CurrentScope.Push("Function_" + children[1].Lexeme);
+      AddParamas(children[3]);
+      Analyze(children[7]);
+      CurrentScope.Pop();
+    }
+    void HandleClassBody(Node node)
+    {
+      CurrentScope.Push("Class_" + node.Children[1].Lexeme);
+      Analyze(node.Children[3]);
+      CurrentScope.Pop();
+    }
+    void HandleConstructor(Node node)
+    {
+      CurrentScope.Push("Constructor_" + CurrentScope.Peek());
+      AddParamas(node.Children[2]);
+      Analyze(node.Children[4]);
+      CurrentScope.Pop();
+    }
 
 
-    // Function Dec, Var Dec, Class Dec, Val Dec, Con Dec
-    // void HandleDec(Node node) {
-    //   if (node == null) {
-    //     return;
-    //   } 
-    //
-    //   List<Node> children = node.Children;
-    //
-    //   // var x: Int = 5;
-    //   if (node.Name == "VarDec") {
-    //     string id = children[1].Lexeme;
-    //     bool exists = symbolTable.LookupCurrent(id, CurrentScope.Peek());
-    //
-    //     if (exists) {
-    //       Error.Error_List.Add("Error: Identifier already exists!");
-    //       return;
-    //     } 
-    //
-    //     Node var2 = children[2];
-    //
-    //     if (var2.Name == "Colon") {
-    //
-    //     }
-    //
-    //   } else if (node.Name == "ValDec") {
-    //
-    //   } else if (node.Name == "FunDec") {
-    //
-    //   }
-    //
-    //
-    //
-    // }
+      void AddParamas(Node node)
+      {
+        if (node == null) return;
+        Node currParam = (node.Name == "ParList") ? node.Children[0] : node.Children[1];
+        Node nextParam  = (node.Name == "ParList") ? node.Children[1] : node.Children[2];
 
+        string name = currParam.Children[0].Lexeme;
+        if (symbolTable.LookupCurrent(name, CurrentScope.Peek()))
+          Errors.Error_List.Add("Error: Identifier '" + name + "' already exists!");
+        else
+          symbolTable.Add(new Symbol(name, GetType(currParam.Children[2]), "Param", CurrentScope.Peek()));
+
+        AddParamas(nextParam);
+      }
     void HandleInputOutput(Node node) {
 
     }
@@ -550,7 +585,15 @@ namespace JASON_Compiler
         }
         // Handle Dec
         else if (nodeDec.Contains(node.Name))
+        {
           HandleDuplicate(node); 
+          if (node.Name == "FunDec")
+            HandleFnBody(node);
+          else if (node.Name == "ClassDec")
+            HandleClassBody(node);
+          else if (node.Name == "ConDec")
+            HandleConstructor(node);
+        }
 
         // Handle Statemnet
         else if (nodeStm.Contains(node.Name)) {
