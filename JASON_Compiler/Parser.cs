@@ -1,3 +1,4 @@
+
 using System;
 using System.Collections.Generic;
 using System.Windows.Forms;
@@ -66,7 +67,7 @@ namespace JASON_Compiler
       // Helper Functions
       bool isMem()
       {
-        return c == TokenType.Fun || c == TokenType.Var || c == TokenType.Init;
+            return c == TokenType.Fun || c == TokenType.Var || c == TokenType.Init || c == TokenType.SingleLineComment || c == TokenType.MultiLineComment;
       }
       bool isHighOp()
       {
@@ -92,28 +93,18 @@ namespace JASON_Compiler
       {
         return c == TokenType.Var || c == TokenType.Val || c == TokenType.If || c == TokenType.While || 
           c == TokenType.For || c == TokenType.Print || c == TokenType.Return || c == TokenType.Input || 
-          c == TokenType.Break || c == TokenType.Continue || c == TokenType.Identifier;
+          c == TokenType.Break || c == TokenType.Continue || c == TokenType.Identifier || c == TokenType.SingleLineComment || c == TokenType.MultiLineComment;
       }
 
-      // Comments 
-      Node SingleComment()
-      {
-        Node ret = new Node("Single Line Commment");
-        ret.Children.Add(match(TokenType.DivideOp));
-        ret.Children.Add(match(TokenType.DivideOp));
-        ret.Children.Add(match(TokenType.StringType));
-        return ret;
-      }
-      Node MultiComment()
-      {
-        Node ret = new Node("Multi Line Commment");
-        ret.Children.Add(match(TokenType.DivideOp));
-        ret.Children.Add(match(TokenType.MultiplyOp));
-        ret.Children.Add(match(TokenType.StringType));
-        ret.Children.Add(match(TokenType.MultiplyOp));
-        ret.Children.Add(match(TokenType.DivideOp));
-        return ret;
-      }
+      // Comments
+      
+        Node Comment()
+        {
+            Node ret = new Node("Comment");
+            if(c == TokenType.SingleLineComment) ret.Children.Add(match(TokenType.SingleLineComment));
+            else ret.Children.Add(match(TokenType.MultiLineComment));
+            return ret;
+        }
 
       // Programs
       Node Program()
@@ -462,6 +453,7 @@ namespace JASON_Compiler
         Node ret = new Node("Member");
         if(c == TokenType.Fun) ret.Children.Add(FunDec());
         else if(c == TokenType.Var) ret.Children.Add(VarDec());
+        else if(c == TokenType.SingleLineComment || c == TokenType.MultiLineComment) ret.Children.Add(Comment());
         else ret.Children.Add(ConDec());
         return ret;
       }
@@ -520,6 +512,7 @@ namespace JASON_Compiler
         else if(c == TokenType.Input) ret.Children.Add(InputStm());
         else if(c == TokenType.Break) ret.Children.Add(match(TokenType.Break));
         else if(c == TokenType.Continue) ret.Children.Add(match(TokenType.Continue));
+        else if(c == TokenType.SingleLineComment || c == TokenType.MultiLineComment) ret.Children.Add(Comment());
         else ret.Children.Add(IdStm());
         return ret;
       }
@@ -693,9 +686,8 @@ namespace JASON_Compiler
         {
           if (ExpectedToken == TokenStream[InputPointer].TokenType)
           {
-            String lexeme = TokenStream[InputPointer].Lexeme;
             InputPointer++;
-            Node newNode = new Node(ExpectedToken.ToString(), lexeme);
+            Node newNode = new Node(ExpectedToken.ToString());
             return newNode;
           }
 
@@ -742,4 +734,3 @@ namespace JASON_Compiler
       }
     }
 }
-

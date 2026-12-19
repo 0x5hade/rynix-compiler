@@ -32,6 +32,12 @@ namespace JASON_Compiler
             Parser parser = new Parser();
             Node parseRoot = parser.StartParsing(scanner.Tokens);
 
+            if (parseRoot != null && scanner.Errors.Count == 0 && Errors.Error_List.Count == 0)
+            {
+                SemanticAnalyzer semanticAnalyzer = new SemanticAnalyzer();
+                semanticAnalyzer.StartSemanticAnalysis(parseRoot);
+            }
+
             // 3. Show lexical and syntax errors in the same list.
             foreach (string error in scanner.Errors)
             {

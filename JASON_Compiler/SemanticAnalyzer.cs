@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -53,17 +53,18 @@ namespace JASON_Compiler
       foreach (string scope in scopeStack) 
       {
         found = Symbols.FirstOrDefault(s => s.Name == name && s.Scope == scope);
-        if (found == null) {
-          return null;
+        if (found != null) {
+          return found;
         }
       }
-      return found;
+      return null;
     }
 
     public Symbol LookupScope(string name, string scope) {
         Symbol s = Symbols.FirstOrDefault(x => x.Name == name && x.Scope == scope);
         if (s != null)
           return s;
+        return null;
     }
   }
 
@@ -162,6 +163,10 @@ namespace JASON_Compiler
     }
 
     string ArithExpTypeCheck(string a, string b) {
+      if (a == null || b == null) {
+        return null;
+      }
+
       if (a == "Int" && b == "Int") {
         return "Int";
       }
@@ -174,6 +179,10 @@ namespace JASON_Compiler
     }
 
     string RelExpTypeCheck(string a, string op, string b) {
+      if (a == null || b == null) {
+        return null;
+      }
+
       bool aIsNum = false;
       bool bIsNum = false;
 
@@ -249,11 +258,80 @@ namespace JASON_Compiler
         Symbol s = CheckDeclared(n);
         if (s == null) return null;
 
+        string type = s.Type;
+        string name = n.Lexeme;
         Node tail = children[1];
-        if (tail != null && tail.Children[0].Name == "LParenthesis" && s.Kind != "FunDec")
-          Errors.Error_List.Add("Error: " + n.Lexeme + " is not a function!");
 
-        return s.Type;
+        while (tail != null) {
+
+          string curr = tail.Children[0].Name;
+
+          // If function call -> test()
+          if (curr == "LParenthesis") {
+            if (s == null || s.Kind != "FunDec") {
+              Errors.Error_List.Add("Error: " + name + " is not a function.");
+              return null;
+            }
+
+            CheckArgs(s.FunParams, name, tail.Children[1]);
+  
+            s = null;
+            tail = tail.Children[3];
+          }
+          // if array -> arr[i]
+          else if (curr == "LBracket") {
+            if (type == null) return null;
+
+            if (!type.StartsWith("Array<") || !type.EndsWith(">")) {
+              Errors.Error_List.Add("Error: " + name + " must be an array.");
+              return null;
+            }
+
+            string i = HandleExpr(tail.Children[1]);
+            if (i != "Int" && i != null) {
+              Errors.Error_List.Add("Error: Array index must be an Int.");
+            }
+
+            type = type.Remove(0, 6);
+            type = type.Remove(type.Length - 1);
+            s = null;
+            tail = tail.Children[3]; // advance iterator lol
+          }
+          // if access vars inside -> n.Name
+          else if (curr == "Dot") {
+            if (type == null) return null;
+
+            // 1. if array.length
+            string v = tail.Children[1].Lexeme;
+            if (type.StartsWith("Array") && v == "length") {
+              type = "Int";
+              s = null;
+              name = v;
+              tail = tail.Children[2];
+              continue;
+            }
+
+            // 2. if class.sth
+            Symbol c = symbolTable.Lookup(type, CurrentScope);
+
+            if (c == null || c.Kind != "ClassDec") {
+              Errors.Error_List.Add("Error: " + type + " is not a class.");
+              return null;
+            }
+            Symbol m = symbolTable.LookupScope(v, "Class_" + type);
+            if (m == null) {
+              Errors.Error_List.Add("Error: " + v + " is not in class " + type);
+              return null;
+            }
+
+            s = m;
+            type = m.Type;
+            name = v;
+            tail = tail.Children[2];
+          }
+        }
+
+        return type;
       }
       else if (n.Name == "InputStm") {
         return "String";
@@ -290,21 +368,22 @@ namespace JASON_Compiler
       else if (n.Name == "CreateObject") {
         string className = n.Children[1].Lexeme;
 
-        List<string> types = new List<string>();
-        GetArgTypes(n.Children[3], types);
-
         Symbol c = symbolTable.Lookup(className, CurrentScope);
         if (c== null || c.Kind != "ClassDec") {
-          Errors.Error_List.Add("Error: class is undefined, '" + className);
+          Errors.Error_List.Add("Error: class is undefined, " + className);
           return null;
         }
 
-        bool exists = symbolTable.LookupScope("init", className);
+        Symbol s = symbolTable.LookupScope("init", "Class_" + className);
 
-        if (exists) {
-
+        if (s != null) {
+          CheckArgs(s.FunParams, className, n.Children[3]);
+        } else {
+          List<Symbol> p = new List<Symbol>();
+          CheckArgs(p, className, n.Children[3]);
         }
 
+        return className;
       }
 
       return null;
@@ -366,6 +445,9 @@ namespace JASON_Compiler
     // if condition {block}
     //
     int cnt = 0;
+    string currentFunRetType = null;
+    bool inFunction = false;
+    bool hasReturn = false;
     void HandleStm(Node node) {
       if (node == null) {
         return;
@@ -389,13 +471,13 @@ namespace JASON_Compiler
           HandleStm(children[3]);
         }
 
-      // Else conditions
+        // Else conditions
       } else if (node.Name == "ElseStm") {
         CurrentScope.Push("Else_" + (++cnt));
         Analyze(children[1]);
         CurrentScope.Pop();
 
-      // While conditions
+        // While conditions
       } else if (node.Name == "WhileStm") {
         string condition = HandleExpr(children[1]);
 
@@ -408,13 +490,92 @@ namespace JASON_Compiler
         CurrentScope.Pop();
       } else if (node.Name == "IdStm") 
       {
-        // To be implemented next. #3 in the list lol.
         Symbol s = CheckDeclared(children[0]);
         if (s == null) return;
 
+        string type = s.Type;
+        string name = children[0].Lexeme;
         Node tail = children[1];
-        if (tail != null && tail.Children[0].Name == "LParenthesis" && s.Kind != "FunDec")
-          Errors.Error_List.Add("Error: " + children[0].Lexeme + " is not a function!");
+
+        while (tail != null && tail.Children.Count > 0) {
+          string curr = tail.Children[0].Name;
+
+          // Function / method call -> greet("Ahmed") or s1.display()
+          if (curr == "LParenthesis") {
+            if (s == null || s.Kind != "FunDec") {
+              Errors.Error_List.Add("Error: " + name + " is not a function!");
+              return;
+            }
+
+            CheckArgs(s.FunParams, name, tail.Children[1]);
+
+            s = null;
+            tail = tail.Children[3]; // CallTail
+          }
+          // Array index -> numbers[0] = 100 or students[0].display()
+          else if (curr == "LBracket") {
+            if (type == null) return;
+
+            if (!type.StartsWith("Array<") || !type.EndsWith(">")) {
+              Errors.Error_List.Add("Error: " + name + " must be an array.");
+              return;
+            }
+
+            string i = HandleExpr(tail.Children[1]);
+            if (i != "Int" && i != null) {
+              Errors.Error_List.Add("Error: Array index must be an Int.");
+            }
+
+            type = type.Remove(0, 6);
+            type = type.Remove(type.Length - 1);
+            s = null;
+            tail = tail.Children[3]; // IndexTail
+          }
+          // Member access -> student.name = "Ali" or s1.display()
+          else if (curr == "Dot") {
+            if (type == null) return;
+
+            string v = tail.Children[1].Lexeme;
+            if (type.StartsWith("Array<") && v == "length") {
+              type = "Int";
+              s = null;
+              name = v;
+              tail = tail.Children[2];
+              continue;
+            }
+
+            Symbol c = symbolTable.Lookup(type, CurrentScope);
+            if (c == null || c.Kind != "ClassDec") {
+              Errors.Error_List.Add("Error: " + type + " is not a class.");
+              return;
+            }
+
+            Symbol m = symbolTable.LookupScope(v, "Class_" + type);
+            if (m == null) {
+              Errors.Error_List.Add("Error: " + v + " is not in class " + type);
+              return;
+            }
+
+            s = m;
+            type = m.Type;
+            name = v;
+            tail = tail.Children[2]; // NameTail
+          }
+          // Assignment -> x = expr, numbers[0] = expr, student.name = expr
+          else if (curr == "Assign") {
+            if (s != null && s.Kind == "ValDec") {
+              Errors.Error_List.Add("Error: Cannot reassign constant '" + name + "'.");
+              return;
+            }
+            if (s != null && (s.Kind == "FunDec" || s.Kind == "ClassDec")) {
+              Errors.Error_List.Add("Error: Cannot assign to '" + name + "'.");
+              return;
+            }
+
+            CheckAssign(name, type, tail.Children[1]);
+            break;
+          }
+        }
       }
       // Handle Printing
       else if (node.Name == "PrintStm") {
@@ -425,28 +586,47 @@ namespace JASON_Compiler
         }
       } else if (node.Name == "InputStm") {
         // Not sure what to do here.
+      } else if (node.Name == "RetStm") {
+        string retType = HandleExpr(children[1]);
+
+        if (!inFunction) {
+          Errors.Error_List.Add("Error: 'return' statement cannot be used outside a function.");
+          return;
+        }
+
+        hasReturn = true;
+
+        if (currentFunRetType == "Void") {
+          Errors.Error_List.Add("Error: Void function cannot return a value.");
+          return;
+        }
+
+        if (currentFunRetType != null && retType != null && !CanAssign(currentFunRetType, retType)) {
+          Errors.Error_List.Add("Error: Cannot return '" + retType + "' from function expecting '" + currentFunRetType + "'.");
+        }
       } else if (node.Name == "ForStm") {
         // for item in items {block}
         string type = null;
 
         if (children[4] == null) {
           string arr = HandleExpr(children[3]);
-          if (arr.StartsWith("Arr")) {
+
+          if (arr != null && arr.StartsWith("Array")) {
             type = arr.Remove(0, 6);
-            type = type.Remove(arr.Length - 1);
+            type = type.Remove(type.Length - 1);
           } else {
             Errors.Error_List.Add("Error: Can't use a non-array type in for loop.");
           }
         }
         // for i in expr [distin -> (.. expr)] {block}
         else {
-          string start = children[3];
-          string end = children[4].Children[3];
+          string start = HandleExpr(children[3]); // expr
+          string end = HandleExpr(children[4].Children[1]); // expr
 
           if (start == "Int" && end == "Int") {            
             type = "Int";
           } else {
-            Errors.Error_list.Add("Error: Range variables must be Int.")
+            Errors.Error_List.Add("Error: Range variables must be Int.");
           }
         }
 
@@ -454,7 +634,7 @@ namespace JASON_Compiler
         string scope = "FOr_" + (++cnt);
 
         if (type != null) {
-          Symbol s = new Symbol(iVar, type, "VarDec", scope)
+          Symbol s = new Symbol(iVar, type, "VarDec", scope);
           symbolTable.Add(s);
         }
 
@@ -469,10 +649,10 @@ namespace JASON_Compiler
     //+ duplicate constants
 
     // To-Do: Handle Function block (not done) & Class block (done)
-    void HandleDuplicate (Node node)
+    bool HandleDuplicate (Node node)
     {
       if (node == null) 
-        return;
+        return false;
 
       List<Node> children = node.Children;
       bool exists;
@@ -485,20 +665,24 @@ namespace JASON_Compiler
         if (exists) 
         {
           Errors.Error_List.Add("Error: Identifier '" + children[1].Lexeme + "' already exists!");
-          return;
+          return false;
         }
 
         else if (!exists) 
         {
           Node tail = children[2];
           string type;
-          if (tail.Children[0] != null && tail.Children[0].Name == "Colon") 
+          if (tail.Children[0] != null && tail.Children[0].Name == "Colon") {
             type = GetType(tail.Children[1]);
+            if (tail.Children[2] != null) {
+              CheckAssign(children[1].Lexeme, type, tail.Children[2].Children[1]);
+            }
+          }
           else
-            type = HandleExpr(tail.Children[1]);    
+            type = HandleExpr(tail.Children[1]);   
           //not too sure about node.Name for the kind of symbol, but I think it should be fine
           symbolTable.Add(new Symbol(children[1].Lexeme, type, node.Name, CurrentScope.Peek()));
-          return;
+          return true;
         }
       }
       //check if the node is a constant
@@ -509,13 +693,15 @@ namespace JASON_Compiler
         if (exists) 
         {
           Errors.Error_List.Add("Error: Identifier '" + children[1].Lexeme + "' already exists!");
-          return;
+          return false;
         }
 
         else if (!exists) 
         {
-          symbolTable.Add(new Symbol(children[1].Lexeme, GetType(children[3]), node.Name, CurrentScope.Peek()));
-          return;
+          string type = GetType(children[3]);
+          CheckAssign(children[1].Lexeme, type, children[5]);
+          symbolTable.Add(new Symbol(children[1].Lexeme, type, node.Name, CurrentScope.Peek()));
+          return true;
         }
       }
       //check if the node is a function
@@ -526,14 +712,14 @@ namespace JASON_Compiler
         if (exists) 
         {
           Errors.Error_List.Add("Error: Identifier '" + children[1].Lexeme + "' already exists!");
-          return;
+          return false;
         }
 
         else if (!exists) 
         {
           //what is the type of function? I think it should be the return type
           symbolTable.Add(new Symbol(children[1].Lexeme, GetType(children[6]), node.Name, CurrentScope.Peek()));
-          return;
+          return true;
         }
       }
       //check if the node is a class
@@ -544,20 +730,32 @@ namespace JASON_Compiler
         if (exists) 
         {
           Errors.Error_List.Add("Error: Identifier '" + children[1].Lexeme + "' already exists!");
-          return;
+          return false;
         }
 
         else if (!exists) 
         {
           symbolTable.Add(new Symbol(children[1].Lexeme, children[1].Lexeme, node.Name, CurrentScope.Peek()));
-
-          // To handle what's inside of a class block
-          CurrentScope.Push(children[1].Lexeme);
-          Analyze(children[3]);
-          CurrentScope.Pop();
-          return;
+          return true;
         }
       }
+      else if (node.Name == "ConDec")
+      {
+        exists = symbolTable.LookupCurrent("init", CurrentScope.Peek());
+
+        if (exists) 
+        {
+          Errors.Error_List.Add("Error: Constructor already exists!");
+          return false;
+        }
+
+        else if (!exists) 
+        {
+          symbolTable.Add(new Symbol("init", CurrentScope.Peek(), node.Name, CurrentScope.Peek()));
+          return true;
+        }
+      }
+      return false;
     }
     //task 2
     // check if the node is a variable, Constant, Function, Class or Object and is not declared before
@@ -578,46 +776,107 @@ namespace JASON_Compiler
     void HandleFnBody(Node node)
     {
       List<Node> children = node.Children;
+      Symbol s = symbolTable.LookupScope(children[1].Lexeme, CurrentScope.Peek());
+      string prevRet = currentFunRetType;
+      bool prevInFun = inFunction;
+      bool prevHasRet = hasReturn;
+
+      currentFunRetType = s.Type;
+      inFunction = true;
+      hasReturn = false;
+
       CurrentScope.Push("Function_" + children[1].Lexeme);
-      AddParamas(children[3]);
+      AddParamas(children[3], s.FunParams);
       Analyze(children[7]);
       CurrentScope.Pop();
+
+      if (s.Type != null && s.Type != "Void" && !hasReturn) {
+        Errors.Error_List.Add("Error: Function '" + children[1].Lexeme + "' must return a value of type '" + s.Type + "'.");
+      }
+
+      currentFunRetType = prevRet;
+      inFunction = prevInFun;
+      hasReturn = prevHasRet;
     }
+
     void HandleClassBody(Node node)
     {
       CurrentScope.Push("Class_" + node.Children[1].Lexeme);
       Analyze(node.Children[3]);
       CurrentScope.Pop();
     }
+
     void HandleConstructor(Node node)
     {
+      Symbol s = symbolTable.LookupScope("init", CurrentScope.Peek());
+      string prevRet = currentFunRetType;
+      bool prevInFun = inFunction;
+      bool prevHasRet = hasReturn;
+
+      currentFunRetType = "Void";
+      inFunction = true;
+      hasReturn = false;
+
       CurrentScope.Push("Constructor_" + CurrentScope.Peek());
-      AddParamas(node.Children[2]);
+      AddParamas(node.Children[2], s.FunParams);
       Analyze(node.Children[4]);
       CurrentScope.Pop();
+
+      currentFunRetType = prevRet;
+      inFunction = prevInFun;
+      hasReturn = prevHasRet;
     }
 
 
-      void AddParamas(Node node)
-      {
-        if (node == null) return;
-        Node currParam = (node.Name == "ParList") ? node.Children[0] : node.Children[1];
-        Node nextParam  = (node.Name == "ParList") ? node.Children[1] : node.Children[2];
+    void AddParamas(Node node, List<Symbol> fnParams) 
+    {
+      if (node == null) return;
+      Node currParam = (node.Name == "ParList") ? node.Children[0] : node.Children[1];
+      Node nextParam  = (node.Name == "ParList") ? node.Children[1] : node.Children[2];
 
-        string name = currParam.Children[0].Lexeme;
-        if (symbolTable.LookupCurrent(name, CurrentScope.Peek()))
-          Errors.Error_List.Add("Error: Identifier '" + name + "' already exists!");
-        else
-          symbolTable.Add(new Symbol(name, GetType(currParam.Children[2]), "Param", CurrentScope.Peek()));
-
-        AddParamas(nextParam);
+      string name = currParam.Children[0].Lexeme;
+      if (symbolTable.LookupCurrent(name, CurrentScope.Peek()))
+        Errors.Error_List.Add("Error: Identifier '" + name + "' already exists!");
+      else {
+        Symbol p = new Symbol(name, GetType(currParam.Children[2]), "Param", CurrentScope.Peek());       
+        symbolTable.Add(p);
+        fnParams.Add(p);
       }
-    void HandleInputOutput(Node node) {
 
+      AddParamas(nextParam, fnParams);
     }
 
-    void HandleOther(Node node) {
+    void CheckArgs(List<Symbol> funExpectedParams, string name, Node arg) {
+      List<string> types = new List<string>();
+      GetArgTypes(arg, types);
 
+      if (types.Count != funExpectedParams.Count) {
+        Errors.Error_List.Add("Error: expected " + funExpectedParams.Count + " for function '" + name + "' but got " + types.Count);
+        return;
+      }
+
+      for (int i = 0; i < types.Count; i++) {
+        if (types[i] != null && funExpectedParams[i].Type != null) {
+          if (types[i] != funExpectedParams[i].Type) {
+            Errors.Error_List.Add("Error: argument " + (i+1) + " of '" + name + "' expects '" + funExpectedParams[i].Type + "', got '" + types[i] + "'.");
+            return;
+          }
+        }
+      }
+    }
+
+    bool CanAssign(string target, string val) {
+      return target == val || val == "Null" || (target == "Float" && val == "Int");
+    }
+
+    void CheckAssign(string name, string target, Node valueExpr) {
+      string val = HandleExpr(valueExpr);
+      if (target == null || val == null) {
+        return;
+      }
+      if (!CanAssign(target, val)) {
+        Errors.Error_List.Add("Error: can not assign '" + val + "' to '" + name + "' of type '" + target + "'");
+      }
     }
 
     void Analyze(Node node)
@@ -646,13 +905,15 @@ namespace JASON_Compiler
         // Handle Dec
         else if (nodeDec.Contains(node.Name))
         {
-          HandleDuplicate(node); 
-          if (node.Name == "FunDec")
-            HandleFnBody(node);
-          else if (node.Name == "ClassDec")
-            HandleClassBody(node);
-          else if (node.Name == "ConDec")
-            HandleConstructor(node);
+          bool dup = HandleDuplicate(node); 
+          if (dup) {
+            if (node.Name == "FunDec")
+              HandleFnBody(node);
+            else if (node.Name == "ClassDec")
+              HandleClassBody(node);
+            else if (node.Name == "ConDec")
+              HandleConstructor(node);
+          }
         }
 
         // Handle Statemnet
