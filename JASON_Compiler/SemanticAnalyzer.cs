@@ -742,7 +742,7 @@ namespace JASON_Compiler
             currSymbol = null;
             name = member;
             tail = tail.Children[2];
-            continue
+            continue;
           }
 
           Symbol classSymbol = symbolTable.Lookup(type, CurrentScope);
