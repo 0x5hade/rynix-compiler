@@ -338,6 +338,7 @@ namespace JASON_Compiler
     return null;
   }
 
+  //to check left of the OP and right of the OP
   string ArithExpTypeCheck(string a, string b) {
     if (a == null || b == null) {
       return null;
@@ -354,6 +355,7 @@ namespace JASON_Compiler
     return null;
   }
 
+  //is this condition can be a BOOL
   string RelExpTypeCheck(string a, string op, string b) {
     if (a == null || b == null) {
       return null;
@@ -371,7 +373,7 @@ namespace JASON_Compiler
     }
 
     if (op == "EqualOp" || op == "NotEqualOp") {
-      if (a == b || (aIsNum == true && bIsNum == true) || a == "Null" || b == "Null") {
+      if (a == b || (aIsNum == true && bIsNum == true)) {
         return "Bool";
       }
     } else {
@@ -384,7 +386,7 @@ namespace JASON_Compiler
     return null;
 
   }
-
+  //handle the arguments of the function
   void GetArgTypes(Node node, List<string> types) {
     if (node == null) {
       return;
@@ -403,11 +405,17 @@ namespace JASON_Compiler
 
     return;
   }
-
+  
+  //handle factors
+  //handle identifiers
+  //handles input statment
+  //handles object creation
   string HandleFactor(Node node) {
+  
     List<Node> children = node.Children;
     Node n = children[0];
 
+    //handles factor
     if (n.Name == "LParenthesis") {
       return HandleExpr(children[1]);
     }
@@ -438,6 +446,8 @@ namespace JASON_Compiler
       }
       return t;
     }
+    
+    //handles Identifiers
     else if (n.Name == "Identifier")
     {
       Symbol s = CheckDeclared(n);
@@ -523,6 +533,8 @@ namespace JASON_Compiler
       }
       return type;
     }
+
+    //handles input statments
     else if (n.Name == "InputStm") {
       return "String";
     } 
@@ -555,6 +567,8 @@ namespace JASON_Compiler
 
       return "Array<" + first + ">";
     }
+
+    //handles object creation
     else if (n.Name == "CreateObject") {
       string className = n.Children[1].Lexeme;
 
@@ -737,6 +751,7 @@ namespace JASON_Compiler
           if (type == null) return;
 
           string member = tail.Children[1].Lexeme;
+          //arr.length is an array fn not class fn
           if (type.StartsWith("Array") && member == "length") {
             type = "Int";
             currSymbol = null;
