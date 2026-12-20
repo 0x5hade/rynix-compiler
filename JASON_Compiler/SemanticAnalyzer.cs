@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -865,8 +865,14 @@ namespace JASON_Compiler
       }
     }
 
-    bool CanAssign(string target, string val) {
-      return target == val || val == "Null" || (target == "Float" && val == "Int");
+    bool CanAssign(string left, string right) {
+      if (left == right) return true;
+
+      if (left == "Float" && right == "Int") return true;
+
+      if (left == "String" && right == "Null") return true;
+
+      return false;
     }
 
     void CheckAssign(string name, string target, Node valueExpr) {
