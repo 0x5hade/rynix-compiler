@@ -684,13 +684,13 @@ namespace JASON_Compiler
 
         if (InputPointer < TokenStream.Count)
         {
-          if (ExpectedToken == TokenStream[InputPointer].TokenType)
-          {
-            InputPointer++;
-            Node newNode = new Node(ExpectedToken.ToString());
-            return newNode;
-          }
-
+      if (ExpectedToken == TokenStream[InputPointer].TokenType)
+      {
+        String lexeme = TokenStream[InputPointer].Lexeme;            // add back
+        InputPointer++;
+        Node newNode = new Node(ExpectedToken.ToString(), lexeme);   // add lexeme back
+        return newNode;
+      }
           else
           {
             Errors.Error_List.Add("Parsing Error: Expected "

@@ -490,10 +490,10 @@ namespace JASON_Compiler
         CurrentScope.Pop();
       } else if (node.Name == "IdStm") 
       {
-        Symbol s = CheckDeclared(children[0]);
-        if (s == null) return;
+        Symbol currSymbol = CheckDeclared(children[0]);
+        if (currSymbol == null) return;
 
-        string type = s.Type;
+        string type = currSymbol.Type;
         string name = children[0].Lexeme;
         Node tail = children[1];
 
@@ -502,14 +502,14 @@ namespace JASON_Compiler
 
           // Function / method call -> greet("Ahmed") or s1.display()
           if (curr == "LParenthesis") {
-            if (s == null || s.Kind != "FunDec") {
+            if (currSymbol == null || currSymbol.Kind != "FunDec") {
               Errors.Error_List.Add("Error: " + name + " is not a function!");
               return;
             }
 
-            CheckArgs(s.FunParams, name, tail.Children[1]);
+            CheckArgs(currSymbol.FunParams, name, tail.Children[1]);
 
-            s = null;
+            currSymbol = null;
             tail = tail.Children[3]; // CallTail
           }
           // Array index -> numbers[0] = 100 or students[0].display()
@@ -528,46 +528,46 @@ namespace JASON_Compiler
 
             type = type.Remove(0, 6);
             type = type.Remove(type.Length - 1);
-            s = null;
+            currSymbol = null;
             tail = tail.Children[3]; // IndexTail
           }
           // Member access -> student.name = "Ali" or s1.display()
           else if (curr == "Dot") {
             if (type == null) return;
 
-            string v = tail.Children[1].Lexeme;
-            if (type.StartsWith("Array<") && v == "length") {
+            string wantToFindName = tail.Children[1].Lexeme;
+            if (type.StartsWith("Array<") && wantToFindName == "length") {
               type = "Int";
-              s = null;
-              name = v;
+              currSymbol = null;
+              name = wantToFindName;
               tail = tail.Children[2];
               continue;
             }
 
-            Symbol c = symbolTable.Lookup(type, CurrentScope);
-            if (c == null || c.Kind != "ClassDec") {
+            Symbol classSymbol = symbolTable.Lookup(type, CurrentScope);
+            if (classSymbol == null || classSymbol.Kind != "ClassDec") {
               Errors.Error_List.Add("Error: " + type + " is not a class.");
               return;
             }
 
-            Symbol m = symbolTable.LookupScope(v, "Class_" + type);
-            if (m == null) {
-              Errors.Error_List.Add("Error: " + v + " is not in class " + type);
+            Symbol memberSymbol = symbolTable.LookupScope(wantToFindName, "Class_" + type);
+            if (memberSymbol == null) {
+              Errors.Error_List.Add("Error: " + wantToFindName + " is not in class " + type);
               return;
             }
 
-            s = m;
-            type = m.Type;
-            name = v;
+            currSymbol = memberSymbol;
+            type = memberSymbol.Type;
+            name = wantToFindName;
             tail = tail.Children[2]; // NameTail
           }
           // Assignment -> x = expr, numbers[0] = expr, student.name = expr
           else if (curr == "Assign") {
-            if (s != null && s.Kind == "ValDec") {
+            if (currSymbol != null && currSymbol.Kind == "ValDec") {
               Errors.Error_List.Add("Error: Cannot reassign constant '" + name + "'.");
               return;
             }
-            if (s != null && (s.Kind == "FunDec" || s.Kind == "ClassDec")) {
+            if (currSymbol != null && (currSymbol.Kind == "FunDec" || currSymbol.Kind == "ClassDec")) {
               Errors.Error_List.Add("Error: Cannot assign to '" + name + "'.");
               return;
             }
@@ -634,8 +634,8 @@ namespace JASON_Compiler
         string scope = "FOr_" + (++cnt);
 
         if (type != null) {
-          Symbol s = new Symbol(iVar, type, "VarDec", scope);
-          symbolTable.Add(s);
+          Symbol currSymbol = new Symbol(iVar, type, "VarDec", scope);
+          symbolTable.Add(currSymbol);
         }
 
         CurrentScope.Push(scope);
@@ -672,6 +672,7 @@ namespace JASON_Compiler
         {
           Node tail = children[2];
           string type;
+
           if (tail.Children[0] != null && tail.Children[0].Name == "Colon") {
             type = GetType(tail.Children[1]);
             if (tail.Children[2] != null) {
@@ -875,13 +876,12 @@ namespace JASON_Compiler
       return false;
     }
 
-    void CheckAssign(string name, string target, Node valueExpr) {
+    void CheckAssign(string name, string left, Node valueExpr) {
       string val = HandleExpr(valueExpr);
-      if (target == null || val == null) {
-        return;
-      }
-      if (!CanAssign(target, val)) {
-        Errors.Error_List.Add("Error: can not assign '" + val + "' to '" + name + "' of type '" + target + "'");
+      if (left == null || val == null)  return;
+
+      if (!CanAssign(left, val)) {
+        Errors.Error_List.Add("Error: can not assign '" + val + "' to '" + name + "' of type '" + left + "'");
       }
     }
 
