@@ -87,7 +87,8 @@ namespace JASON_Compiler
       {
         return c == TokenType.LParenthesis || c == TokenType.Identifier || c == TokenType.Integer || 
           c == TokenType.Float || c == TokenType.String || c == TokenType.Boolean || c == TokenType.Null ||
-          c == TokenType.New || c == TokenType.Input || c == TokenType.LBracket || c == TokenType.Char;               
+          c == TokenType.New || c == TokenType.Input || c == TokenType.LBracket || c == TokenType.Char || c == TokenType.MinusOp;               
+        
       }
       bool isStm()
       {
@@ -316,6 +317,10 @@ namespace JASON_Compiler
         else if(c == TokenType.New) ret.Children.Add(CreateObject());
         else if(c == TokenType.Input) ret.Children.Add(InputStm());
         else if(c == TokenType.LBracket) ret.Children.Add(ListOfItems());
+        else if (c == TokenType.MinusOp) {
+          ret.Children.Add(match(TokenType.MinusOp));
+          ret.Children.Add(Factor());
+        }
         else ret.Children.Add(match(TokenType.Char));
         return ret;
       }
@@ -684,13 +689,13 @@ namespace JASON_Compiler
 
         if (InputPointer < TokenStream.Count)
         {
-          if (ExpectedToken == TokenStream[InputPointer].TokenType)
-          {
-            InputPointer++;
-            Node newNode = new Node(ExpectedToken.ToString());
-            return newNode;
-          }
-
+      if (ExpectedToken == TokenStream[InputPointer].TokenType)
+      {
+        String lexeme = TokenStream[InputPointer].Lexeme;            // add back
+        InputPointer++;
+        Node newNode = new Node(ExpectedToken.ToString(), lexeme);   // add lexeme back
+        return newNode;
+      }
           else
           {
             Errors.Error_List.Add("Parsing Error: Expected "
