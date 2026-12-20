@@ -87,7 +87,8 @@ namespace JASON_Compiler
       {
         return c == TokenType.LParenthesis || c == TokenType.Identifier || c == TokenType.Integer || 
           c == TokenType.Float || c == TokenType.String || c == TokenType.Boolean || c == TokenType.Null ||
-          c == TokenType.New || c == TokenType.Input || c == TokenType.LBracket || c == TokenType.Char;               
+          c == TokenType.New || c == TokenType.Input || c == TokenType.LBracket || c == TokenType.Char || c == TokenType.MinusOP;               
+        
       }
       bool isStm()
       {
@@ -316,6 +317,10 @@ namespace JASON_Compiler
         else if(c == TokenType.New) ret.Children.Add(CreateObject());
         else if(c == TokenType.Input) ret.Children.Add(InputStm());
         else if(c == TokenType.LBracket) ret.Children.Add(ListOfItems());
+        else if (c == TokenType.MinusOp) {
+          ret.Children.Add(match(TokenType.MinusOp));
+          ret.Children.Add(Factor());
+        }
         else ret.Children.Add(match(TokenType.Char));
         return ret;
       }

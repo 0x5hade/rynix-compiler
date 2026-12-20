@@ -90,7 +90,7 @@ namespace JASON_Compiler
     };
 
     List<string> nodeStm = new List<string> {
-      "IfStm", "ForStm", "WhileStm", "ElseStm", "IdStm", "RetStm", "PrintStm", "InputStm"
+      "IfStm", "ForStm", "WhileStm", "ElseStm", "IdStm", "RetStm", "PrintStm", "InputStm", "Break", "Continue"
     };
 
     List<string> nodeType = new List<string> {
@@ -253,6 +253,15 @@ namespace JASON_Compiler
       else if (n.Name == "Null") {
         return "Null";
       }
+      else if (n.Name == "MinusOp") {
+        string t = HandleFactor(children[1]);
+
+        if (t != "Int" && t != "Float") {
+          Errors.Error_List.Add("Error: can not negate non-int/non-float variables.");
+          return null;
+        }
+        return t;
+      }
       else if (n.Name == "Identifier")
       {
         Symbol s = CheckDeclared(n);
@@ -345,7 +354,7 @@ namespace JASON_Compiler
         List<string> types = new List<string>();
         GetArgTypes(n.Children[1], types);
 
-        if (types.Count == 0) {
+        if (types.Count == 0 && n.Children[1] != 0) {
           Errors.Error_List.Add("Error: Must specify an array type!");
           return null;
         }
@@ -450,6 +459,7 @@ namespace JASON_Compiler
     // if condition {block}
     //
     int cnt = 0;
+    int cnt2 = 0;
     string currentFunRetType = null;
     bool inFunction = false;
     bool hasReturn = false;
@@ -491,8 +501,10 @@ namespace JASON_Compiler
         }
 
         CurrentScope.Push("While_" + (++cnt));
+        cnt2++;
         Analyze(children[2]);
         CurrentScope.Pop();
+        cnt2--;
       } else if (node.Name == "IdStm") 
       {
         Symbol currSymbol = CheckDeclared(children[0]);
@@ -643,9 +655,16 @@ namespace JASON_Compiler
           symbolTable.Add(currSymbol);
         }
 
+        cnt2++;
         CurrentScope.Push(scope);
         Analyze(children[5]);
         CurrentScope.Pop();
+        cnt2--;
+      } else if (node.Name == "Continue" || node.Name == "Break") {
+        if (cnt2 == 0) {
+          Errors.Error_List.Add("Error: can not have continue or break outside of loop body.");
+          return;
+        }
       }
     }
 
@@ -684,8 +703,15 @@ namespace JASON_Compiler
               CheckAssign(children[1].Lexeme, type, tail.Children[2].Children[1]);
             }
           }
-          else
+          else {
             type = HandleExpr(tail.Children[1]);   
+
+            if (type == "Void" || type == "Null") {
+              Errors.Error_List.Add("Error: Can not assign type null or void to variable.);
+            }
+          }
+
+
           //not too sure about node.Name for the kind of symbol, but I think it should be fine
           symbolTable.Add(new Symbol(children[1].Lexeme, type, node.Name, CurrentScope.Peek()));
           return true;
@@ -875,6 +901,17 @@ namespace JASON_Compiler
       if (left == right) return true;
 
       if (left == "Float" && right == "Int") return true;
+      
+      // array Array<Int> and Array<Float> should work together
+      if (left.startsWith("Array") && right.startsWith("Array")) {
+        string tl = left.Remove(0, 6);
+        tl = tl.Remove(tl.Length - 1);
+
+        string tr = right.Remove(0, 6);
+        tr = tr.Remove(tr.Length - 1);
+
+        return CanAssign(tl, tr);
+      }
 
       if (left == "String" && right == "Null") return true;
 
