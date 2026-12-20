@@ -330,7 +330,12 @@ namespace JASON_Compiler
             tail = tail.Children[2];
           }
         }
-
+        if (s != null && (s.Kind == "ClassDec" || s.Kind == "FunDec"))
+        {
+          string err = (s.Kind == "ClassDec") ? "class" : "function";
+          Errors.Error_List.Add("Error: '" + name + "' is a " + err + " not a value.");
+          return null;
+        }
         return type;
       }
       else if (n.Name == "InputStm") {
