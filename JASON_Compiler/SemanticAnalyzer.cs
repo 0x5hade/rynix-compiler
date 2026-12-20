@@ -786,7 +786,7 @@ namespace JASON_Compiler
       inFunction = true;
       hasReturn = false;
 
-      CurrentScope.Push("Function_" + children[1].Lexeme);
+      CurrentScope.Push("Function_" + CurrentScope.Peek() + "_" + children[1].Lexeme);
       AddParamas(children[3], s.FunParams);
       Analyze(children[7]);
       CurrentScope.Pop();
