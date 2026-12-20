@@ -111,6 +111,50 @@ namespace JASON_Compiler
       "Int", "FloatType", "StringType", "Bool", "CharType"
     };
 
+  void Analyze(Node node)
+    {
+      // write your code here and add any additional functions you need
+      if (node == null) {
+        return;
+      }
+
+      // Node has children
+      if (nodeWithChildren.Contains(node.Name)){
+        List<Node> children = node.Children;
+
+        foreach (Node child in children) { 
+          Analyze(child);
+        }
+      } else {
+        // Handle Expression (post-order traversal) 
+        if (nodeExpr.Contains(node.Name)) {
+          string ret = HandleExpr(node);
+
+          if (ret == null) {
+            return;
+          }
+        }
+        // Handle Dec
+        else if (nodeDec.Contains(node.Name))
+        {
+          bool dup = HandleDuplicate(node); 
+          if (dup) {
+            if (node.Name == "FunDec")
+              HandleFnBody(node);
+            else if (node.Name == "ClassDec")
+              HandleClassBody(node);
+            else if (node.Name == "ConDec")
+              HandleConstructor(node);
+          }
+        }
+
+        // Handle Statemnet
+        else if (nodeStm.Contains(node.Name)) {
+          HandleStm(node);
+        }
+      }
+    }
+
     string GetType(Node node) {
       if (node == null) {
         return null;
@@ -354,7 +398,7 @@ namespace JASON_Compiler
         List<string> types = new List<string>();
         GetArgTypes(n.Children[1], types);
 
-        if (types.Count == 0 && n.Children[1] != 0) {
+        if (types.Count == 0) {
           Errors.Error_List.Add("Error: Must specify an array type!");
           return null;
         }
@@ -707,7 +751,7 @@ namespace JASON_Compiler
             type = HandleExpr(tail.Children[1]);   
 
             if (type == "Void" || type == "Null") {
-              Errors.Error_List.Add("Error: Can not assign type null or void to variable.);
+              Errors.Error_List.Add("Error: Can not assign type null or void to variable.");
             }
           }
 
@@ -903,7 +947,7 @@ namespace JASON_Compiler
       if (left == "Float" && right == "Int") return true;
       
       // array Array<Int> and Array<Float> should work together
-      if (left.startsWith("Array") && right.startsWith("Array")) {
+      if (left.StartsWith("Array") && right.StartsWith("Array")) {
         string tl = left.Remove(0, 6);
         tl = tl.Remove(tl.Length - 1);
 
@@ -927,55 +971,6 @@ namespace JASON_Compiler
       }
     }
 
-    void Analyze(Node node)
-    {
-      // write your code here and add any additional functions you need
-      if (node == null) {
-        return;
-      }
-
-      // Node has children
-      if (nodeWithChildren.Contains(node.Name)){
-        List<Node> children = node.Children;
-
-        foreach (Node child in children) { 
-          Analyze(child);
-        }
-      } else {
-        // Handle Expression (post-order traversal) 
-        if (nodeExpr.Contains(node.Name)) {
-          string ret = HandleExpr(node);
-
-          if (ret == null) {
-            return;
-          }
-        }
-        // Handle Dec
-        else if (nodeDec.Contains(node.Name))
-        {
-          bool dup = HandleDuplicate(node); 
-          if (dup) {
-            if (node.Name == "FunDec")
-              HandleFnBody(node);
-            else if (node.Name == "ClassDec")
-              HandleClassBody(node);
-            else if (node.Name == "ConDec")
-              HandleConstructor(node);
-          }
-        }
-
-        // Handle Statemnet
-        else if (nodeStm.Contains(node.Name)) {
-          HandleStm(node);
-        }
-
-        // Handle Assignment 
-
-        // Handle Type
-
-        // Handle Other
-      }
-    }
   }
 
 }

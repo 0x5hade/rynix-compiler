@@ -87,7 +87,7 @@ namespace JASON_Compiler
       {
         return c == TokenType.LParenthesis || c == TokenType.Identifier || c == TokenType.Integer || 
           c == TokenType.Float || c == TokenType.String || c == TokenType.Boolean || c == TokenType.Null ||
-          c == TokenType.New || c == TokenType.Input || c == TokenType.LBracket || c == TokenType.Char || c == TokenType.MinusOP;               
+          c == TokenType.New || c == TokenType.Input || c == TokenType.LBracket || c == TokenType.Char || c == TokenType.MinusOp;               
         
       }
       bool isStm()
